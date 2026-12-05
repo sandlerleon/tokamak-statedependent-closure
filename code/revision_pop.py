@@ -5,7 +5,7 @@ and extending the analysis. Writes ../results_pop.json.   python revision_pop.py
 P1 filter   : shooting vs matrix vs Green-function vs Fourier-Bessel solutions of the adaptive-field equation; manufactured solution; monotonicity,
               ||M^-1||_inf, positivity, kappa_2 = 1 + l^2 lambda_max over a/l = 5 ... 500 and N = 50 ... 3200.
 P2 local    : edge number P_e = |dPhi/dT''| / (dr dPhi/dT') of the local closure at the onset of the grid-scale instability, N = 50 ... 800.
-P3 filters  : Helmholtz, repeated Helmholtz and Gaussian (heat-semigroup) filters matched at the half-power wavenumber; Q, leading eigenvalue.
+P3 filters  : Helmholtz, repeated Helmholtz and Gaussian (heat-semigroup) filters matched at the half-amplitude wavenumber (transfer function 1/2); Q, leading eigenvalue.
 P4 perturb  : weak-suppression expansion T = T0 + eps T1, eps = s_c^-2: C1 = dQ/d eps from the linearised steady problem vs the fitted coefficient.
 P5 dynamic  : finite-response adaptive field tau_A dA/dt = S(T) - (I + l^2 L_h) A coupled to the heat equation; spectrum vs tau_A / tau_E.
 P6 floor    : generalised floor families (critical floor ((m-1)/(m+1))^2 and m e^{-(m+1)/m}/(1+...)), admissibility margin, direct rotation solves.
@@ -340,7 +340,43 @@ def block_floor():
     log("P6 thresholds %s" % rows)
 
 
-BLOCKS = dict(filter=block_filter, local=block_local, filters=block_filters, perturb=block_perturb, dynamic=block_dynamic, floor=block_floor)
+def dyn_case(N, sc, l, RAs):
+    m, T, ok = steady(N, sc, reg_length=l)
+    if not ok:
+        return [dict(N=N, sc=sc, l=l, ok=False)]
+    tauE = float(M.diagnostics(m, T, 40.0, sc)["tauE"])
+    A = m._filter(m._ratio_face(T) ** 2)
+    Sx = m.source_aux(40.0)
+    lam_static = S.leading_eigenvalue(m, T, sc)[0]
+    out = []
+    for RA in RAs:
+        tauA = RA * tauE
+        y0 = np.concatenate([T, A]); n2 = 2 * N
+        J = np.zeros((n2, n2))
+        for j in range(n2):
+            hj = 1e-7 * max(abs(y0[j]), 1e-3 if j >= N else 1.0)
+            yp = y0.copy(); yp[j] += hj; ym = y0.copy(); ym[j] -= hj
+            J[:, j] = (coupled_rhs(m, yp[:N], yp[N:], Sx, sc, tauA) - coupled_rhs(m, ym[:N], ym[N:], Sx, sc, tauA)) / (2 * hj)
+        w = np.linalg.eigvals(J)
+        k = int(np.argmax(w.real))
+        out.append(dict(N=N, sc=sc, l=l, ok=True, R_A=RA, lam1=float(w[k].real), lam1_imag=float(abs(w[k].imag)), lam_static=float(lam_static), max_re=float(w.real.max())))
+        log("P5b N=%d sc=%g l=%g R_A=%g: lam1=%.4f (imag %.2g), static %.4f" % (N, sc, l, RA, w[k].real, abs(w[k].imag), lam_static))
+    return out
+
+
+def block_dynamic2():
+    """Refinement of the finite-response study (v1.3.1): N = 100, 200, 400 at s_c = 0.1, 0.05 (l = 0.05 m), and l = 0.02, 0.10 m at N = 200, s_c = 0.1."""
+    RAs = (1e-3, 0.1, 1.0, 10.0)
+    rows = []
+    for N in (100, 200, 400):
+        for sc in (0.1, 0.05):
+            rows += dyn_case(N, sc, 0.05, RAs)
+    for l in (0.02, 0.10):
+        rows += dyn_case(200, 0.1, l, RAs)
+    RES["dynamic_refine"] = rows
+
+
+BLOCKS = dict(filter=block_filter, local=block_local, filters=block_filters, perturb=block_perturb, dynamic=block_dynamic, floor=block_floor, dynamic2=block_dynamic2)
 if __name__ == "__main__":
     for b in (sys.argv[1:] or list(BLOCKS)):
         BLOCKS[b]()

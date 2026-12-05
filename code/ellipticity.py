@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Principal part of the linearised heat flux for the local closure,  D_eff(r) = [dPhi/dT' + d/dr (dPhi/dT'')] / (3 n),  Phi = 3 n chi(T', T'', T, r) T'.
+"""Principal part of the linearised heat flux for the local closure,  D_eff(r) = [dPhi/dT' + d/dr (dPhi/dT'') + (dPhi/dT'')/r] / (3 n),  Phi = 3 n chi(T', T'', T, r) T'.
+The coefficient of u'' in (1/r) d/dr [r (D1 u' + D2 u'')] is D1 + D2' + D2/r (cylindrical term D2/r added in v1.3.1; v1.3.0 and earlier omitted it).
 Where D_eff < 0 the linearised steady balance is backward-diffusive (loss of ellipticity); the growth rate of grid-scale modes is then about |D_eff| (pi/dr)^2.
 Units: D_eff in m^2 s^-1 (T in keV)."""
 import numpy as np
@@ -59,4 +60,5 @@ def d_eff(model, T_prof, s_c):
     d1 = (flux(rc, t, t1 + h1, t2, s_c) - flux(rc, t, t1 - h1, t2, s_c)) / (2 * h1)
     d2 = (flux(rc, t, t1, t2 + h2, s_c) - flux(rc, t, t1, t2 - h2, s_c)) / (2 * h2)
     d2r = np.gradient(d2, rc)
-    return rc, (d1 + d2r) / (3.0 * _n(rc)), d1 / (3.0 * _n(rc)), d2r / (3.0 * _n(rc))
+    geo = d2 / rc
+    return rc, (d1 + d2r + geo) / (3.0 * _n(rc)), d1 / (3.0 * _n(rc)), (d2r + geo) / (3.0 * _n(rc))

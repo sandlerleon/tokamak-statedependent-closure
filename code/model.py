@@ -110,7 +110,7 @@ class Model:
     def _filter(self, f):
         """Regularising filter of the shearing rate squared. 'helmholtz' (default): (I + l^2 L_h)^-1, transfer 1/(1 + l^2 k^2);
         'helmholtz2': (I + l2^2 L_h)^-2, transfer 1/(1 + l2^2 k^2)^2; 'gauss': exp(-lg^2 L_h), transfer exp(-lg^2 k^2) (heat semigroup).
-        The lengths are matched at the half-power wavenumber k = 1/l of the Helmholtz filter: l2 = l (sqrt 2 - 1)^(1/2), lg = l (ln 2)^(1/2)."""
+        The lengths are matched at the half-amplitude wavenumber (transfer function 1/2) k = 1/l of the Helmholtz filter: l2 = l (sqrt 2 - 1)^(1/2), lg = l (ln 2)^(1/2)."""
         kind, l = self.p.get("filter", "helmholtz"), self.p["reg_length"]
         if kind == "helmholtz":
             return self._helmholtz(f)

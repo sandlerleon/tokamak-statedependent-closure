@@ -17,7 +17,7 @@ OUT = os.path.join(HERE, "out")
 R = json.load(open(os.path.join(ROOT, "results.json"), encoding="utf-8"))
 PP = json.load(open(os.path.join(ROOT, "results_pop.json"), encoding="utf-8"))
 ZEN = json.load(open(os.path.join("C:" + os.sep, "YouTube", "_tok_zenodo_state.json")))
-RELEASE = os.environ.get("RELEASE_TAG", "v1.3.0")
+RELEASE = os.environ.get("RELEASE_TAG", "v1.3.1")
 SW_DOI = (ZEN.get("software_" + RELEASE[1:]) or ZEN["software"])["doi"]
 REPO = "https://github.com/sandlerleon/tokamak-statedependent-closure"
 THR = R["theory"]["thresholds"]
@@ -68,12 +68,13 @@ P("*Proof of Proposition 3.* (i) d ln F/d ln Λ = −mΛ^{m}/(1 + Λ^{m}) decrea
   "for m = 2, Λ^{*} = 1 and Ψ = 1/2; for m = 1, Ψ = Λ/(1 + Λ) → 1. (ii) With F = f + (1 − f)/(1 + Λ²), Ψ′ = f + (1 − f)g(x), g(x) = (1 − x)/(1 + x)², x = Λ² ≥ 0. Then g′ = (x − 3)/(1 + x)³, so g has its minimum at x = 3, g = −1/8, "
   "and Ψ′ > 0 for all Λ if and only if f − (1 − f)/8 > 0, i.e., f > 1/9; at f = 1/9, Ψ′ = 0 only at x = 3 (Λ = √3), so Ψ is still strictly increasing and there is no fold, but the inverse Λ(Θ) has a vertical tangent there. (iii) With F = f + (1 − f)e^{−αΛ²}, Ψ′ = f + (1 − f)(1 − 2x)e^{−x}, x = αΛ². The function h(x) = (1 − 2x)e^{−x} has h′ = (2x − 3)e^{−x}, a minimum −2e^{−3/2} = −0.4463 at x = 3/2, "
   "so Ψ′ > 0 if and only if f > 0.4463(1 − f), i.e., f > %.4f, independent of α; at equality Ψ′ has one isolated zero (x = 3/2), with the same degenerate vertical tangent and no fold. For f = 0, Ψ has its maximum at Λ = (2α)^{−1/2} with Ψ = (2αe)^{−1/2}. ∎" % THR["floor_exp"])
-P("*Generalized floor families (Proposition 3 and Eq. (9)).* Proved in Appendix A of the paper; Table S19 compares the closed forms with root finding on the admissibility margin.")
+P("*Generalized floor families (Proposition 3 and Eq. (9)).* Proved in Appendix A of the paper; Table S20 compares the closed forms with root finding on the admissibility margin.")
 P("*Branching of the local heat closure (Sec. III).* With T in keV, E_{r} = 10³(T′ + T n′/n) V m^{−1} and ω_{dia} = (r/q)∂_{r}(qE_{r}/rB) = ω_{0}(r, T, T′) + (10³/B)T″, where ω_{0} collects the terms without T″. "
   "The heat flux is Φ = 3nχ_{base}(T′, T)T′/[1 + ω_{dia}²/(s_{c}γ_{0})²], which depends on T″ only through ω_{dia}². Integrating the steady balance from the axis gives rΦ = −I_{h}(r). For given T′, T and a flux demand below the maximum of Φ over ω_{dia}, "
   "the equation Φ = −I_{h}/r has the two roots ω_{dia} = ±ω^{*}, i.e., two values of T″. The steady local problem is therefore a branching second-order equation; the Dirichlet edge value T(a) = T_{a} and regularity at the axis do not select a branch. "
   "In the smoothed closure the flux depends on T″ through A, the solution of A − ℓ²r^{−1}(rA′)′ = (ω_{E}/γ_{0})² with A′(0) = A′(a) = 0, so (T, A) is a closed system with four conditions for two second-order equations. This is a diagnosis consistent with the numerical evidence of Sec. III; it is not a proof of ill-posedness. "
-  "The principal part of the linearization, D_{eff} = [∂Φ/∂T′ + ∂_{r}(∂Φ/∂T″)]/3n, was evaluated on the converged local profiles and is positive (Table S5), so the local problem does not lose ellipticity.")
+  "The coefficient of u″ in the linearization, D_{eff} = [∂Φ/∂T′ + ∂_{r}(∂Φ/∂T″) + (∂Φ/∂T″)/r]/3n (the last term from the cylindrical divergence; it was omitted in versions up to 1.3.0 and changes min D_{eff} by less than 0.2%), was evaluated on the converged local profiles and is positive (Table S5). "
+  "This excludes the local short-wavelength antidiffusive mechanism; it is not a proof that no interior or global instability exists.")
 
 HD("S2 Numerical protocol")
 P("*Grid and discretization.* N uniform cells in r (N = 50–800); face conductivities are arithmetic means of the adjacent cell values. The cell gradient of the edge cell is (4T_{a}/3 − T_{N} − T_{N−1}/3)/Δr and the edge-face derivative of f is (8f_{a}/3 − 3f_{N} + f_{N−1}/3)/Δr (quadratics through the edge value and the last two cells); "
@@ -119,10 +120,10 @@ for r in R["edge_variants"]:
     f = lambda k: "–" if r.get(k) is None else ("%.3f" % r[k] if k.startswith("Q") else "%.3g" % r[k])
     rows.append([r["name"], f("Q@0.1/N200"), f("Q@0.1/N400"), f("lam@0.1/N400"), f("Q@0.05/N200"), f("Q@0.05/N400"), f("lam@0.05/N400")])
 TAB(rows, "Gain Q at s_{c} = 0.1 and 0.05 for all edge treatments and smoothing lengths (– : no steady state found by Newton continuation).", widths=[1.8, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65], size=7.5)
-rows = [["s_{c}", "min D_{eff} (m² s^{−1})", "at r/a", "min of the T″ part (m² s^{−1})"]]
+rows = [["s_{c}", "min D_{eff} (m² s^{−1})", "at r/a", "v1.3.0 value (no D_{2}/r term)", "min of the T″ part (m² s^{−1})", "at r/a"]]
 for e in R["principal_part"]:
-    rows.append(["∞" if e["sc"] > 1e8 else "%g" % e["sc"], "%.4f" % e["Dmin"], "%.3f" % e["r_over_a"], "%.4f" % e["D2_min"]])
-TAB(rows, "Principal part of the linearized local closure (N = 400): D_{eff} stays positive, so ellipticity is not lost.", widths=[0.6, 1.4, 0.8, 1.6])
+    rows.append(["∞" if e["sc"] > 1e8 else "%g" % e["sc"], "%.4f" % e["Dmin"], "%.3f" % e["r_over_a"], "%.4f" % e["Dmin_old"], "%.4f" % e["D2_min"], "%.3f" % e["D2_min_r_over_a"]])
+TAB(rows, "Coefficient of u″ in the linearized local closure (N = 400), D_{eff} = [∂Φ/∂T′ + ∂_{r}(∂Φ/∂T″) + (∂Φ/∂T″)/r]/3n, at all cell centres except three at each end: D_{eff} stays positive. The T″ part is ∂_{r}(∂Φ/∂T″) + (∂Φ/∂T″)/r.", widths=[0.5, 1.1, 0.6, 1.3, 1.3, 0.6])
 rows = [["s_{c}", "smoothed closure (N = 100)", "t (s) / T_{0} (keV) at stop", "local closure (N = 100)", "t (s) / T_{0} (keV) at stop"]]
 for a_, b_ in zip(R["accessibility"]["smoothed"], R["accessibility"]["local"]):
     rows.append(["%g" % a_["sc"], "settles" if a_["settled"] else "runs away", "%.1f / %.1f" % (a_["t_end"], a_["T0"]), "settles" if b_["settled"] else "runs away", "%.1f / %.1f" % (b_["t_end"], b_["T0"])])
@@ -192,7 +193,7 @@ for k, nm in (("helmholtz", "Helmholtz"), ("helmholtz2", "repeated Helmholtz"), 
     for N in (200, 400):
         d = {r["sc"]: r for r in PP["filters"] if r["filter"] == k and r["N"] == N}
         rows.append([nm, "%d" % N] + ["%.4f" % d[x]["Q"] for x in (0.3, 0.1, 0.05)] + ["–" if d[0.05]["lam1"] is None else "%.3f" % d[0.05]["lam1"]])
-TAB(rows, "Gain for three filters matched at half power (ℓ = 0.05 m).", widths=[1.5, 0.5, 0.9, 0.9, 0.9, 1.3])
+TAB(rows, "Gain for three filters matched at half amplitude (ℓ = 0.05 m).", widths=[1.5, 0.5, 0.9, 0.9, 0.9, 1.3])
 rows = [["N", "Q_{0}", "C_{1}", "C_{1}/Q_{0}", "C_{2}"] + ["(Q_{0} + C_{1}s_{c}^{−2})/Q − 1, s_{c} = %s" % x for x in ("1", "0.3", "0.2")]]
 for r in PP["perturb"]:
     rows.append(["%d" % r["N"], "%.5f" % r["Q0"], "%.6f" % r["C1"], "%.6f" % r["C1_rel"], sci(r["C2"], 2)] + [sci(r["rel_err_first_order"][x], 1) for x in ("1.0", "0.3", "0.2")])
@@ -201,6 +202,13 @@ rows = [["s_{c}", "τ_{A}/τ_{E}", "λ_{1} (s^{−1})", "quasi-steady λ_{1}", "
 for r in PP["dynamic"]["rows"]:
     rows.append(["%g" % r["sc"], "%g" % r["R_A"], "%.4f" % r["lam1"], "%.4f" % r["lam_static"], "; ".join(("%.3f" % z[0]) + ("" if z[1] == 0 else " ± %.3fi" % abs(z[1])) for z in r["slow"][:3])])
 TAB(rows, "Finite-response adaptive field (N = 100): leading eigenvalues of the coupled (T, A) system.", widths=[0.5, 0.8, 0.9, 1.1, 3.0], size=7.5)
+rows = [["N", "s_{c}", "ℓ (m)"] + ["λ_{1}, τ_{A}/τ_{E} = %g" % x for x in (1e-3, 0.1, 1.0, 10.0)] + ["quasi-steady λ_{1}"]]
+DR2 = {}
+for r_ in PP["dynamic_refine"]:
+    DR2.setdefault((r_["N"], r_["sc"], r_["l"]), {})[r_["R_A"]] = r_
+for k, v in DR2.items():
+    rows.append(["%d" % k[0], "%g" % k[1], "%g" % k[2]] + ["%.4f" % v[x]["lam1"] for x in (1e-3, 0.1, 1.0, 10.0)] + ["%.4f" % v[1.0]["lam_static"]])
+TAB(rows, "Finite-response adaptive field: refinement in N and ℓ. Every leading eigenvalue is negative and real.", widths=[0.45, 0.45, 0.5, 0.95, 0.95, 0.95, 0.95, 1.0], size=7.5)
 rows = [["m", "f_{crit}, algebraic (closed form)", "root finding", "f_{crit}, exponential (closed form)", "root finding"]]
 for r in PP["floor"]["thresholds"]:
     rows.append(["%g" % r["m"], "%.8f" % r["f_alg"], "%.8f" % r["f_alg_numeric"], "%.8f" % r["f_exp"], "%.8f" % r["f_exp_numeric"]])

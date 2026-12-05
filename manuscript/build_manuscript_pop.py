@@ -23,9 +23,9 @@ R = json.load(open(os.path.join(ROOT, "results.json"), encoding="utf-8"))
 P_ = json.load(open(os.path.join(ROOT, "results_pop.json"), encoding="utf-8"))
 REFS = json.load(open(os.path.join(ROOT, "refs", "refs_aip.json"), encoding="utf-8"))
 ZEN = json.load(open(os.path.join("C:" + os.sep, "YouTube", "_tok_zenodo_state.json")))
-RELEASE = os.environ.get("RELEASE_TAG", "v1.3.0")
+RELEASE = os.environ.get("RELEASE_TAG", "v1.3.1")
 SW_DOI = ZEN["software_" + RELEASE[1:]]["doi"]
-PP_DOI = ZEN["publication_v6"]["doi"]
+PP_DOI = ZEN["publication_v7"]["doi"]
 REPO = "https://github.com/sandlerleon/tokamak-statedependent-closure"
 TITLE = "Admissibility and Nonlocal Regularization of Shear-Dependent Transport Closures in Tokamak Plasmas"
 FNAME = "Shear_Closure_Admissibility_PoP.docx"
@@ -80,6 +80,10 @@ dyn_lead_real = all(r["lam1_imag"] == 0 for r in DY["rows"])
 assert dyn_lead_real
 tauE0 = DY["rows"][0]["tauE"]
 pe_on = [LM[n]["Pe_at_onset"] for n in ("50", "100", "200", "400")]
+DR2 = P_["dynamic_refine"]
+dr2 = {(r["N"], r["sc"], r["l"], r["R_A"]): r for r in DR2 if r["ok"]}
+assert all(r["ok"] and r["lam1"] < 0 and r["lam1_imag"] == 0 for r in DR2)
+RHO_I = CAL["rho_i_10keV"]
 ramp15 = FL["ramps_m3"]["0.15"]
 
 # ------------------------------------------------------------------ citations (AIP: superscript numbers by first appearance) and numbering
@@ -223,12 +227,12 @@ H.add_rich(p, "^{a)}Author to whom correspondence should be addressed: sandler.l
 
 ABS = ("Closures in which sheared E×B flow suppresses turbulent heat transport make the transport coefficient depend on the evolving profile, yet whether they define a solvable problem is rarely examined. "
        "We study such closures in a reduced one-dimensional model of a reactor-scale tokamak with fusion heating and toroidal rotation, in which only the closure changes between runs. "
-       "For the local closure, whose shearing rate contains the second temperature derivative, the linearized interior is dissipative, but an edge-localized grid-scale mode becomes unstable when an edge number, "
-       "the third-order flux coefficient divided by the grid spacing, reaches unity; this reproduces the square-root growth of the instability threshold with resolution. "
-       "A Helmholtz filter of fixed length removes the instability. Its homogeneous solutions grow exponentially, so integration from the axis amplifies errors by about 10^{16} in the reference case and 10^{42} at a radius-to-length ratio of 100; "
+       "For the local closure, whose shearing rate contains the second temperature derivative, the local short-wavelength response is dissipative, but an edge-localized grid-scale mode becomes unstable as an edge number, "
+       "the ratio of the third- to the second-order flux coefficient divided by the grid spacing, approaches unity, reproducing the square-root growth of the instability threshold with resolution. "
+       "A Helmholtz filter of fixed length suppresses this instability over the resolved range. Its homogeneous solutions grow exponentially, so integration from the axis amplifies errors by about 10^{16} in the reference case and 10^{42} at a radius-to-length ratio of 100; "
        "solved as a boundary-value problem, the discrete operator is a monotone matrix with unit inverse norm, and the filtered field converges at second order for ratios up to 500. "
-       "Three filter shapes matched at half power give the same fusion gain to within %.1f percentage points. A weak-suppression expansion derives the inverse-square gain law with a coefficient within %.0f%% of the fitted value, "
-       "and a finite-response adaptive field remains stable at all response times tested. For momentum transport, a steady flux relation yields closed-form admissibility conditions, "
+       "Three filter shapes matched at half amplitude give fusion gains within %.1f percentage points. A weak-suppression expansion derives the inverse-square gain law with a coefficient within %.0f%% of the fitted value, "
+       "and a finite-response adaptive field is stable in all cases tested. A steady momentum-flux relation yields closed-form admissibility conditions, "
        "including critical viscosity floors for suppression of any order, confirmed by direct solutions. No experimental data are used."
        % (100 * fil_spread, 100 * abs(C1 / LR["C_mean"] - 1) + 0.5))
 NABS = len(re.sub(r"[_^]\{([^}]*)\}", r"\1", ABS).split())
@@ -245,7 +249,7 @@ P("Predicting energy confinement in a tokamak requires a model of the transport 
 P("Because the diamagnetic shearing rate contains the second radial derivative of the pressure, a local shear-suppressed diffusivity turns the second-order heat equation into a third-order one, and whether the resulting problem is well behaved, "
   "and how its answer should be regularized, are seldom examined together with the physical consequence. This paper asks under what conditions shear-dependent transport closures give admissible, stable, and resolution-independent solutions in a reduced model, and separates three kinds of behavior: "
   "physical bifurcations of a converged branch, boundary-induced instabilities, and discretization artifacts. Its contributions are:")
-for t in ("(i) a linear analysis of the local heat closure that locates its instability at the boundary and predicts its onset by a single edge number (@S:local@);",
+for t in ("(i) a linear analysis of the local heat closure that supports a boundary origin of its computed instability and tracks its onset with a single edge-number diagnostic (@S:local@);",
           "(ii) a nonlocal regularization by a Helmholtz (differential[[germano1986]]) filter, with its coercivity, maximum principle, Green function, Fourier–Bessel representation, and the matrix properties that make it immune to the exponential amplification of its homogeneous solutions, verified up to a radius-to-length ratio of 500 and compared with two other filters (@S:filter@);",
           "(iii) closed-form admissibility conditions for shear-dependent momentum fluxes, generalized to suppression of any order, tested against direct solutions (@S:mom@); and",
           "(iv) for the regularized closure, grid-converged results, a derived weak-suppression gain law, the dynamics of a finite-response adaptive field, torque-driven shear, and a parameter-uncertainty study (@S:res@), placed against confinement scalings and operating limits (@S:cal@)."):
@@ -296,17 +300,20 @@ P("For the local closure the heat flux is Φ(r, T, T′, T″) = 3nχ_{base}T′
 EQ(Tt("3") + V("n") + SUBN(V("∂"), V("t")) + V("u") + EQS + FRAC(Tt("1"), V("r")) + DR + DEL(V("r") + DEL(sv("Φ", "T") + V("u") + PLUS + sv("D", "1") + DR + V("u") + PLUS + sv("D", "2") + SUPN(sv("∂", "r"), Tt("2")) + V("u")), "[", "]") + PLUS + sv("S", "T") + V("u") + Tt(",   ") +
    sv("D", "1") + EQS + FRAC(Tt("∂Φ"), Tt("∂") + V("T") + Tt("′")) + Tt(",  ") + sv("D", "2") + EQS + FRAC(Tt("∂Φ"), Tt("∂") + V("T") + Tt("″")) + Tt(","), "lin")
 P("so the operator is third order, with the coefficient D_{2} of u‴, while only two boundary conditions (regularity and the edge value) are supplied. With frozen coefficients and u ∝ exp(λt + ikr), "
-  "λ = [−D_{eff}k² − iD_{2}k³ + O(k)]/3n with D_{eff} = D_{1} + ∂_{r}D_{2}: the third-order term is dispersive, and the interior is dissipative wherever D_{eff} > 0. On the converged local profiles min D_{eff} = %.2f m² s^{−1} for every s_{c} tested (supplementary Table S5), "
-  "so no interior short-wave instability exists. Any instability must therefore be a boundary mode, the situation analyzed for difference schemes by Gustafsson, Kreiss, and Sundström.[[gks1972]] "
+  "λ = [−D_{eff}k² − iD_{2}k³ + O(k)]/3n, where D_{eff} = D_{1} + ∂_{r}D_{2} + D_{2}/r is the full coefficient of u″ (the last term comes from the cylindrical divergence and is regular at the axis, where D_{2} → 0): the third-order term is dispersive, "
+  "and the local short-wavelength response is dissipative wherever D_{eff} > 0. On the converged local profiles min D_{eff} = %.2f m² s^{−1} for every s_{c} tested, attained near the axis (supplementary Table S5; evaluated at all cell centres except three at each end). "
+  "The positivity of D_{eff} excludes the local short-wavelength antidiffusive mechanism over the investigated profiles; it does not exclude every global, variable-coefficient, or source-driven instability. Together with the localization of the unstable eigenvectors in the last cells (Sec. III B), "
+  "it supports a boundary-induced interpretation, the situation analyzed for difference schemes by Gustafsson, Kreiss, and Sundström.[[gks1972]] "
   "In addition, because Φ depends on T″ only through ω_{E}², the integrated steady balance rΦ = −I_{h}(r) fixes T″ only up to the branch ω_{E} = ±ω^{*}, and neither the edge value nor regularity selects the branch." % min(p["Dmin"] for p in PPART))
 H2("B", "Edge number and the onset of the grid-scale mode")
 P("The ratio δ = D_{2}/D_{1} is a length, the width of the layer in which the third-order term competes with diffusion. Its size relative to the grid defines the edge number")
 EQ(sv("P", "e") + EQS + FRAC(Tt("|") + sv("D", "2") + Tt("|"), Tt("Δ") + V("r") + Tt(" ") + sv("D", "1")) + Tt(",  evaluated in the last cell,"), "pe")
-P("the analog for this operator of the cell Péclet number of convection–diffusion schemes, whose loss of monotonicity is a standard result of matrix theory.[[suli2003; varga2000]] "
+P("the analog for this operator of the cell Péclet number of convection–diffusion schemes, whose loss of monotonicity is a standard result of matrix theory.[[suli2003; varga2000]] It is an asymptotically motivated diagnostic, not a universal stability theorem: "
+  "the edge block of the Jacobian does not change its sign pattern exactly at P_{e} = 1, so the criterion is not an exact matrix-monotonicity threshold. "
   "With the consistent second-order edge treatment, the leading eigenvalue of the discretized system becomes positive at a threshold s_{c}^{lin}(N), and the unstable eigenvector is localized in the last cells (@F:edge@a, @T:ill@). "
-  "At that threshold P_{e} = %.3f, %.3f, %.3f, and %.4f for N = 50, 100, 200, and 400 (@F:edge@b): the instability appears when the edge layer becomes resolved, P_{e} → 1. "
+  "At that threshold P_{e} = %.3f, %.3f, %.3f, and %.4f for N = 50, 100, 200, and 400 (@F:edge@b): the onset coincides with P_{e} → 1, i.e., with the edge layer becoming resolved by the grid. "
   "For weak suppression D_{2} ∝ s_{c}^{−2} (P_{e} scales as s_{c}^{−2} to three digits in the data), so P_{e} = 1 gives s_{c}^{lin} ∝ N^{1/2}; the criterion gives N^{%.3f} over N = 100–800, against N^{%.2f} from the eigenvalues (@F:edge@c). "
-  "The growth rate then rises by about an order of magnitude per doubling of N, so for any finite s_{c} an unstable resolution is reached."
+  "The growth rate then rises by about an order of magnitude per doubling of N; if this scaling persists under further refinement, every finite s_{c} becomes unstable at sufficiently fine resolution."
   % (pe_on[0], pe_on[1], pe_on[2], pe_on[3], LM["exponent_Pe1"], LC["threshold_exponent"]))
 rows = [["N", "s_{c}^{lin} (eigenvalue)", "s_{c} at P_{e} = 1", "P_{e} at onset", "λ_{1}(s_{c} = 0.2) (s^{−1})"]]
 for N in ("50", "100", "200", "400", "800"):
@@ -368,18 +375,18 @@ for r in FR:
     rows.append(["%g" % r["a"], "%g" % r["l"], "%g" % r["a_over_l"], "%.1f" % r["log10_I0"], sci(r["shooting_rel_err"], 0), sci(r["err_edge_green"][3], 1), sci(r["err_mms_max"][-1], 1), "%.0f" % r["kappa2"][3]])
 TAB(rows, "Adaptive-field filter: shooting from the axis against the matrix solution. ‖M^{−1}‖_{∞} = 1 in every case.", "filt", widths=[0.5, 0.5, 0.5, 0.9, 0.9, 1.1, 1.1, 0.75], size=8.5)
 FIG("fig6_filter.png", "filter", "Adaptive-field filter. (a) Amplification of an axis perturbation under shooting (circles), shooting error for an edge-peaked source (squares), and matrix error at N = 400 (triangles) against a/ℓ, with log_{10}I_{0}(a/ℓ). "
-    "(b) Manufactured-solution error against h/ℓ for six values of a/ℓ. (c) Green-function and Fourier–Bessel solutions for the edge-peaked test source (a = 2 m, ℓ = 0.05 m). (d) Transfer functions of the three filters matched at kℓ = 1.",
+    "(b) Manufactured-solution error against h/ℓ for six values of a/ℓ. (c) Green-function and Fourier–Bessel solutions for the edge-peaked test source (a = 2 m, ℓ = 0.05 m). (d) Transfer functions of the three filters, matched at half amplitude at kℓ = 1.",
     "Four panels: error growth with radius-to-length ratio for shooting versus flat error for the matrix solve, second-order convergence lines, two overlapping filtered profiles, and three transfer functions.")
 H2("D", "Alternative filters")
 P("To test whether the results depend on the Helmholtz form, two other filters were applied to (ω_{E}/γ_{0})² with the same discrete operator: the repeated Helmholtz filter (I + ℓ_{2}²L_{h})^{−2} and the heat-semigroup (Gaussian) filter exp(−ℓ_{g}²L_{h}), "
-  "with transfer functions (1 + ℓ_{2}²k²)^{−2} and exp(−ℓ_{g}²k²), matched to the Helmholtz filter at half power at k = 1/ℓ (ℓ_{2} = ℓ(√2 − 1)^{1/2}, ℓ_{g} = ℓ(ln 2)^{1/2}; @F:filter@d). Both are also monotone. "
+  "with transfer functions (1 + ℓ_{2}²k²)^{−2} and exp(−ℓ_{g}²k²), matched to the Helmholtz filter at half amplitude (transfer function 1/2) at k = 1/ℓ (ℓ_{2} = ℓ(√2 − 1)^{1/2}, ℓ_{g} = ℓ(ln 2)^{1/2}; @F:filter@d). Both are also monotone. "
   "At N = 400 the relative gain differs from the Helmholtz value by at most %.2f percentage points over s_{c} = 0.3–0.05 (@T:filters@), and all three are linearly stable at N = 200. "
-  "The large-scale result is therefore a property of the regularization length, not of the filter shape." % (100 * fil_spread))
+  "For the investigated profiles and thresholds, matching the filters at a common half-amplitude wavenumber therefore yields closely comparable gains: the effective regularization scale is more influential than the detailed filter shape in the tested regime, although stronger suppression, other boundary conditions, or other profiles may increase the dependence on the shape." % (100 * fil_spread))
 rows = [["s_{c}", "Helmholtz ΔQ/Q", "repeated Helmholtz", "Gaussian", "λ_{1} range, N = 200 (s^{−1})"]]
 for s in (0.3, 0.1, 0.05):
     lams = [fil[(k, 200, s)]["lam1"] for k in ("helmholtz", "helmholtz2", "gauss")]
     rows.append(["%g" % s] + ["%s%%" % pc(fil[(k, 400, s)]["dQ"], 2) for k in ("helmholtz", "helmholtz2", "gauss")] + ["%.2f to %.2f" % (min(lams), max(lams))])
-TAB(rows, "Relative gain for three filters matched at half power (ℓ = %.2f m, N = 400)." % LREF, "filters", widths=[0.6, 1.4, 1.4, 1.1, 1.9])
+TAB(rows, "Relative gain for three filters matched at half amplitude (ℓ = %.2f m, N = 400)." % LREF, "filters", widths=[0.6, 1.4, 1.4, 1.1, 1.9])
 
 # ================================================================== V. Momentum
 H1("V", "Momentum-flux admissibility")
@@ -389,20 +396,22 @@ EQ(V("F") + DEL(V("Λ")) + V("Λ") + EQS + V("Θ") + DEL(V("r")) + Tt(",   ") + 
 P("The closure enters only through the normalized momentum flux Ψ(Λ) = ΛF(Λ); Θ is the torque number, proportional to the torque (Θ_{max} = %s per N m here)." % sci(TH_PER_NM, 3))
 P("**Proposition 2 (admissibility).** (a) Ψ′ = F(1 + d ln F/d ln Λ), so Ψ is strictly increasing if d ln F/d ln Λ ≥ −1 everywhere with equality at most at isolated points, and has a fold where d ln F/d ln Λ < −1 on an interval. "
   "(b) If Ψ is strictly increasing with supremum Ψ_{∞}, the relation has exactly one solution at each radius iff Θ < Ψ_{∞} (saturation otherwise). (c) If Ψ has a local maximum Ψ_{M} followed by a local minimum Ψ_{m}, three solutions exist for Ψ_{m} < Θ < Ψ_{M}, and the branch from Λ = 0 ends in a fold at Ψ_{M}: a hysteresis window [Ψ_{m}, Ψ_{M}] in Θ. "
-  "We also define the admissibility margin M_{F} = inf Ψ′ over the explored range of Λ: M_{F} > 0 means uniformly parabolic (the inverse of the flux relation is Lipschitz with constant 1/M_{F}); M_{F} = 0 at an isolated point means strictly monotone but degenerate.")
-P("**Proposition 3 (families).** (i) F = 1/(1 + Λ^{m}) is admissible iff m ≤ 1; for m > 1 the fold is at Λ^{*} = (m − 1)^{−1/m}, Ψ = Λ^{*}/m (Θ = 1/2 for m = 2). (ii) For F = f + (1 − f)/(1 + Λ^{m}), m > 1, Ψ′ > 0 for all Λ iff")
+  "We also define the admissibility margin M_{F}(Λ_{max}) = inf Ψ′ over a bounded operating range 0 ≤ Λ ≤ Λ_{max}: M_{F} > 0 means uniformly parabolic on that range (the inverse of the flux relation is Lipschitz with constant 1/M_{F}); M_{F} = 0 at an isolated point means strictly monotone but degenerate. "
+  "Global strict monotonicity and uniform parabolicity differ: for F = 1/(1 + Λ^{m}) with 0 < m ≤ 1, Ψ is strictly increasing on [0, ∞) but Ψ′ → 0 as Λ → ∞, so M_{F} > 0 on every bounded range while the infimum over all Λ ≥ 0 is zero.")
+P("**Proposition 3 (families).** Assume m > 0, 0 ≤ f < 1, and α > 0. (i) F = 1/(1 + Λ^{m}) is admissible (globally strictly monotone Ψ) iff m ≤ 1; for m > 1 the fold is at Λ^{*} = (m − 1)^{−1/m}, Ψ = Λ^{*}/m (Θ = 1/2 for m = 2). (ii) For F = f + (1 − f)/(1 + Λ^{m}), m > 1, Ψ′ > 0 for all Λ iff")
 EQ(V("f") + Tt(" > ") + sv("f", "crit") + DEL(V("m")) + EQS + SUPN(DEL(FRAC(V("m") + MINUS + Tt("1"), V("m") + PLUS + Tt("1"))), Tt("2")) + Tt(",   ") + V("f") + Tt(" > ") + FRAC(V("m") + SUPN(V("e"), Tt("−(") + V("m") + Tt("+1)/") + V("m")), Tt("1") + PLUS + V("m") + SUPN(V("e"), Tt("−(") + V("m") + Tt("+1)/") + V("m"))) +
    Tt("  for  ") + V("F") + EQS + V("f") + PLUS + DEL(Tt("1") + MINUS + V("f")) + SUPN(V("e"), Tt("−") + V("α") + SUPN(V("Λ"), V("m"))) + Tt(","), "fcrit")
 P("independent of α; at equality Ψ′ has one isolated zero and Ψ remains strictly increasing (M_{F} = 0, no fold). For m = 2 these give 1/9 and %.4f. The proof (Appendix A) reduces Ψ′ = f + (1 − f)g to the minimum of g, −(m − 1)²/4m and −me^{−(m+1)/m}, respectively. "
   "Admissibility of this kind is the condition under which a nonlinear diffusion problem with a drive-dependent flux is well posed,[[perona1990]] and part (c) of Proposition 2 is the rotation analog of the S-curve of L–H models.[[itoh1988; hinton1991]] "
   "The thresholds computed by root finding on M_{F} agree with Eq. @E:fcrit@ to better than 10^{−7} for m = 1.5–6 (@F:floor@a); @T:clos@ summarizes the conditions." % THR["floor_exp"])
 TAB([["Closure F(Λ)", "Steady state for all Θ?", "Threshold or margin"],
-     ["1; 1/(1 + Λ^{m}), m < 1", "yes", "M_{F} > 0"],
+     ["1", "yes", "M_{F} = 1 (all Λ)"],
+     ["1/(1 + Λ^{m}), 0 < m < 1", "yes", "M_{F} > 0 on bounded ranges; inf over Λ ≥ 0 is 0"],
      ["1/(1 + Λ)", "no: saturates", "Θ < 1"],
      ["1/(1 + Λ²)", "no: fold", "Θ < 1/2"],
      ["f + (1 − f)/(1 + Λ^{m}), m > 1", "yes iff f > ((m − 1)/(m + 1))²", "1/9 (m = 2), 1/4 (m = 3)"],
      ["f + (1 − f)exp(−αΛ^{m})", "yes iff f > me^{−(m+1)/m}/(1 + me^{−(m+1)/m})", "%.4f (m = 2), %.4f (m = 3)" % (THR["floor_exp"], [r for r in FL["thresholds"] if r["m"] == 3.0][0]["f_exp"])]],
-    "Admissibility of the viscosity closures.", "clos", widths=[2.2, 2.6, 1.8])
+    "Admissibility of the viscosity closures (m > 0, 0 ≤ f < 1, α > 0).", "clos", widths=[2.2, 2.6, 1.8])
 P("*Tests.* The rotation equation was solved directly (finite volume, N = 200, baseline temperature profile, torques 25–250 N m). The simulated Λ_{max} agrees with the solution of F(Λ)Λ = Θ(r) to a relative error of at most %s over %d cases, and a steady state exists exactly when Θ_{max} < Ψ_{∞} (@F:adm@b). "
   "The last torque with a steady state is %.1f N m for m = 2 (Θ_{max} = %.5f; predicted fold at 1/2) and %.1f N m for m = 1 (Θ_{max} = %.5f; predicted saturation at 1). "
   "For the floor closure with m = 2 and f = 0.05 < 1/9, the predicted hysteresis window is %.0f–%.0f N m; torque ramps jump between 260 and 280 N m and return at or below %.0f N m, while f = 0.20 shows no hysteresis (@F:adm@c). "
@@ -432,7 +441,8 @@ TAB([["Check", "Result"],
      ["Filter: ‖M^{−1}‖_{∞}; positivity", "1 to %s; no negative values" % sci(inv_dev, 0)],
      ["Flux relation vs direct solution", "max relative error %s (%d cases)" % (sci(SFS["max_rel_err"], 0), SFS["n_compared"])],
      ["Critical floor, closed form vs numeric", "agreement better than 10^{−7} (m = 1.5–6)"],
-     ["Gain coefficient, expansion vs fit", "%.5f vs %.5f" % (C1, LR["C_mean"])]],
+     ["Gain coefficient, expansion vs fit", "%.5f vs %.5f" % (C1, LR["C_mean"])],
+     ["Finite-response field, N = 100–400", "λ_{1} converged to 10^{−3} s^{−1}; all %d cases stable" % len(DR2)]],
     "Verification (all checks are reproduced by the code archive).", "ver", widths=[2.6, 3.6])
 
 # ================================================================== VII. Results
@@ -467,8 +477,11 @@ P("With finite τ_{A} the state is (T, A), and the isolated field modes decay at
   "All eigenvalues have negative real parts (largest %.3f s^{−1}), and the leading eigenvalue is real in every case; complex pairs occur only among subdominant modes and are strongly damped (|Im λ|/|Re λ| ≤ %.2f among the six slowest modes), so no growing oscillation or additional bifurcation appears (@F:dyn@a). "
   "For τ_{A} ≲ 0.1τ_{E} the spectrum coincides with the quasi-steady closure; for τ_{A} ≳ τ_{E} the slowest mode is the field relaxation, slowed by the coupling to %.2f s^{−1} at s_{c} = 0.05 against 1/τ_{A} = %.2f s^{−1}. "
   "A Radau integration of the coupled system from a perturbed state decays at %.3f s^{−1} over 10–15 s, against λ_{1} = %.3f s^{−1}; the difference reflects the closely spaced field modes (@F:dyn@b). "
-  "A finite response time delays the suppression but does not destabilize this closure."
-  % (tauE0, dyn_max, dyn_q, s05["lam1"], 1 / s05["tauA"], DY["time_check"]["decay_rate"], DY["time_check"]["lam1"]))
+  "A refinement study (N = 100, 200, 400 at s_{c} = 0.1 and 0.05 with ℓ = 0.05 m, and ℓ = 0.02 and 0.10 m at N = 200 and s_{c} = 0.1, each for τ_{A}/τ_{E} = 10^{−3}, 0.1, 1, and 10) gives the same picture in all %d cases: the leading eigenvalue is negative and real, "
+  "and it is converged in N (at s_{c} = 0.05 and τ_{A} = τ_{E}: %.4f, %.4f, %.4f s^{−1} for N = 100, 200, 400; supplementary Table S19). "
+  "Within the tested ranges, a finite response time delays the suppression but does not destabilize this closure."
+  % (tauE0, dyn_max, dyn_q, s05["lam1"], 1 / s05["tauA"], DY["time_check"]["decay_rate"], DY["time_check"]["lam1"], len(DR2),
+     dr2[(100, 0.05, 0.05, 1.0)]["lam1"], dr2[(200, 0.05, 0.05, 1.0)]["lam1"], dr2[(400, 0.05, 0.05, 1.0)]["lam1"]))
 FIG("fig8_dynamic.png", "dyn", "Finite-response adaptive field (N = 100). (a) Leading eigenvalue against τ_{A}/τ_{E} for three thresholds; dotted lines: quasi-steady closure. (b) Time integration from a perturbed state (s_{c} = 0.1, τ_{A} = τ_{E}) against exp(λ_{1}t).",
     "Two panels: eigenvalue flat at small response time and rising toward zero as the response time grows, and a decaying perturbation matching the predicted exponential.", width=4.8)
 H2("D", "Torque-driven shear")
@@ -504,8 +517,12 @@ P("The heating neutral beams of a reactor-scale device deliver 33 MW at 1 MeV.[[
   "so the torque scan to 250 N m is a sensitivity range, not a prediction. In dimensionless form the closure is set by two numbers: ℓ/ρ_{i} (%.0f at the reference length) and the normalized shear ω_{E}/γ_{max} = (ω_{E}/γ_{0})/s_{c}. "
   "The largest smoothed diamagnetic shear is ω_{E}/γ_{0} ≈ %.2f, so for s_{c} ≳ 0.3 (growth rates above 0.3c_{s}/R_{0}) the closure changes Q by less than 1%%, and by more than 10%% only for s_{c} ≲ %.2f. "
   "Which regime applies requires gyrokinetic growth rates for the profiles in question, and that calibration, together with ℓ, is the main open step; the derived coefficient C_{1} and its uncertainty band give the sensitivity of the result meanwhile. "
+  "Two published results constrain the parameters without fixing them. Nonlinear gyrokinetic simulations support a quench rule χ ∝ 1 − α_{E}γ_{E}/γ_{max} with α_{E} of order unity,[[waltz1994; kinsey2005]] which is the meaning given to s_{c} here: s_{c} is the maximum linear growth rate in units of c_{s}/R_{0}, "
+  "so the regime boundaries above (s_{c} ≈ 0.3 and %.2f) correspond to γ_{max} ≈ 0.3 and %.2f c_{s}/R_{0}, to be compared with linear gyrokinetic growth rates computed for the model's profiles. "
+  "Beam-emission measurements on DIII-D give radial correlation lengths of long-wavelength turbulence that scale with the ion gyroradius, L_{c,r} ≈ 5ρ_{i};[[mckee2001]] at 10 keV this is about %.0f mm, shorter than the reference ℓ = %.0f mm and below the scanned range 20–200 mm. "
+  "The gain varies by less than 1%% over that range (@T:edge@), but a length of a few ρ_{i} would require h well below ℓ for the regularized closure to stay resolved at strong suppression (@S:res@ A), i.e., N of order 10³ for this device. "
   "A screening-level plant power balance for the reference device is given in the supplementary material; it shows that the closure changes the net electric power by a few megawatts at moderate thresholds."
-  % (CAL["nbi_torque"]["4.5"], CAL["nbi_torque"]["6.0"], LREF / CAL["rho_i_10keV"], TB["base"]["ratio_max"], SC10))
+  % (CAL["nbi_torque"]["4.5"], CAL["nbi_torque"]["6.0"], LREF / CAL["rho_i_10keV"], TB["base"]["ratio_max"], SC10, SC10, SC10, 5e3 * RHO_I, 1e3 * LREF))
 
 # ================================================================== IX. Predictions
 H1("IX", "Testable predictions and falsification criteria")
@@ -513,20 +530,20 @@ P("The analytical and numerical statements of this paper can be checked independ
 TAB([["Statement", "Refuted if"],
      ["Matrix (boundary-value) inversion of the filter is free of the I_{0}(a/ℓ) amplification", "a monotone tridiagonal solve shows error growth with a/ℓ at fixed h/ℓ"],
      ["The filter preserves positivity and the maximum principle", "negative A for nonnegative S beyond round-off"],
-     ["Local closure: grid-scale edge instability at P_{e} → 1, threshold ∝ N^{1/2}", "an independent second-order discretization is stable with P_{e} > 1, or the onset scales differently"],
+     ["Local closure: grid-scale edge instability tracked by P_{e} → 1, threshold ∝ N^{1/2} (diagnostic)", "an independent second-order discretization is stable with P_{e} > 1, or the onset scales differently"],
      ["Regularized closure converges at fixed ℓ", "results at fixed ℓ do not converge under refinement"],
-     ["Matched filters give the same large-scale gain", "filter shape changes ΔQ/Q by more than the ℓ sensitivity"],
+     ["Filters matched at half amplitude give nearly the same gain (tested regime)", "filter shape changes ΔQ/Q by more than the ℓ sensitivity"],
      ["Gain law ΔQ = C_{1}s_{c}^{−2} + O(s_{c}^{−4}) with C_{1} from the linearized problem", "the fitted coefficient differs from C_{1} beyond discretization error"],
      ["Critical floor ((m − 1)/(m + 1))² and me^{−(m+1)/m}/(1 + me^{−(m+1)/m})", "a fold or hysteresis above the critical floor in direct solutions"]],
     "Analytical and numerical predictions and their falsification criteria.", "pred", widths=[3.3, 3.2], size=8.5)
 
 # ================================================================== X. Discussion
 H1("X", "Discussion and limitations")
-P("Three findings stand out. First, a local shear-suppression closure is not merely stiff: its linearization is third order with only two boundary conditions, its interior is dissipative, and its grid-scale instability is a boundary phenomenon whose onset is fixed by the edge number P_{e}. "
+P("Three findings stand out. First, a local shear-suppression closure is not merely stiff: its linearization is third order with only two boundary conditions, its local short-wavelength response is dissipative, and its computed grid-scale instability is localized at the boundary, with an onset tracked by the edge number P_{e}. "
   "A converged local answer exists only once an extra edge condition is imposed, and different choices give different answers; local-closure results should be reported with their edge treatment, resolution, and eigenvalues. "
   "Second, the remedy, a nonlocal filter, has homogeneous solutions that grow like e^{r/ℓ}, which would be fatal if the filter were integrated from the axis; solved as a boundary-value problem it is a monotone matrix with unit inverse norm, and its accuracy depends only on h/ℓ. "
   "This distinction, between an exponentially growing homogeneous mode and a bounded inverse, is the practical point for any transport code that smooths a shearing rate. "
-  "Third, once regularized, the closure's effect is robust: independent of the filter shape, insensitive to ℓ, predicted to leading order by a linear calculation, and stable for any response time of the adaptive field.")
+  "Third, once regularized, the closure's effect is robust within the tested regime: nearly independent of the filter shape, insensitive to ℓ, predicted to leading order by a linear calculation, and stable for all response times, resolutions, and lengths tested.")
 P("The limitations are those of a reduced model: no existence or uniqueness theorem is proved for the nonlinear heat problem, and the continuum ill-posedness of the local closure is supported by the boundary analysis and the numerical evidence but not proved; "
   "one-dimensional transport with fixed density, equal temperatures, local alpha deposition, and a fixed edge temperature; one-way coupling to rotation and no poloidal rotation in the force balance; no pedestal, edge-localized-mode, or magnetohydrodynamic physics; "
   "generic critical-gradient parameters; and uncalibrated s_{c} and ℓ. For compact, high-field devices the same admissibility, convergence, and ℓ-sensitivity checks apply, but size, field, beam energy, and equilibrium change the accessible regime, and no claim is made about them.")
@@ -539,9 +556,9 @@ P("*Future directions.* Four extensions follow from these limitations. (i) Calib
 
 # ================================================================== XI. Conclusions
 H1("XI", "Conclusions")
-P("Shear-dependent transport closures need an admissibility condition on the flux and a length that regularizes the shearing rate. For the local heat closure the instability is located at the boundary and its onset is predicted by P_{e} = 1, giving the observed N^{1/2} growth of the threshold. "
-  "A Helmholtz filter regularizes it; its exponentially growing homogeneous solutions are harmless when it is solved as the monotone matrix problem it is, as verified for a/ℓ up to 500, and two other filters matched at half power give the same gain. "
-  "The regularized model converges at second order, its gain obeys ΔQ = C_{1}s_{c}^{−2} with C_{1} derived from the linearized problem, and a finite response time of the adaptive field does not destabilize it. "
+P("Shear-dependent transport closures need an admissibility condition on the flux and a length that regularizes the shearing rate. For the local heat closure the computed instability is localized at the boundary, and its onset is tracked by the diagnostic P_{e} → 1, which reproduces the observed N^{1/2} growth of the threshold. "
+  "A Helmholtz filter suppresses the observed instability over the resolved parameter range; its exponentially growing homogeneous solutions are harmless when it is solved as the monotone matrix problem it is, as verified for a/ℓ up to 500, and two other filters matched at half amplitude give nearly the same gain. "
+  "The regularized model converges at second order; in the weak-suppression limit its gain obeys ΔQ = C_{1}s_{c}^{−2} + O(s_{c}^{−4}) with C_{1} derived from the linearized problem; and within the tested ranges a finite response time of the adaptive field does not destabilize it. "
   "For momentum transport, a viscosity floor above ((m − 1)/(m + 1))² (algebraic) or me^{−(m+1)/m}/(1 + me^{−(m+1)/m}) (exponential) guarantees a single steady rotation profile, as confirmed by direct solutions. "
   "The suppression threshold and the smoothing length are the quantities a gyrokinetic calibration must supply before the gain can be used predictively.")
 

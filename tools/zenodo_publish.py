@@ -54,7 +54,11 @@ NEWVER_130 = ("<p><strong>Version %s (Physics of Plasmas).</strong> Retitled and
               "second-order convergence verified for a/l = 5-500. The local closure is shown to have a dissipative interior and an edge-localized grid-scale instability whose onset is at an edge number P_e -> 1, explaining the N^1/2 threshold. "
               "New: comparison of three filters matched at half power, a derived weak-suppression gain coefficient, a finite-response adaptive field, and generalized critical viscosity floors ((m-1)/(m+1))^2 and m e^{-(m+1)/m}/(1+m e^{-(m+1)/m}). "
               "The plant power balance moves to the supplement. Supersedes 1.2.1 and earlier.</p>" % VERSION)
-if VERSION == "1.3.0":
+if VERSION == "1.3.1":
+    NEWVER_130 = ("<p><strong>Version %s (Physics of Plasmas, pre-submission corrections of 1.3.0).</strong> The coefficient of u'' in the linearized local closure now includes the cylindrical term D2/r (minimum 0.298 m^2/s, still positive); "
+                  "the edge-number criterion is described as an asymptotically motivated diagnostic rather than an exact matrix-monotonicity threshold; filters are matched at half amplitude; admissibility margins are stated on bounded ranges; "
+                  "a refinement study of the finite-response adaptive field (N = 100-400, l = 0.02-0.10 m, 32 cases, all stable, leading eigenvalue real and converged) and a literature-based calibration paragraph are added. Supersedes 1.3.0.</p>" % VERSION) + NEWVER_130.replace("Version %s (Physics of Plasmas)." % VERSION, "Version 1.3.0 (Physics of Plasmas).")
+if VERSION in ("1.3.0", "1.3.1"):
     NEWVER = NEWVER_130
     TITLE_PAPER = "Admissibility and Nonlocal Regularization of Shear-Dependent Transport Closures in Tokamak Plasmas"
     TITLE_CODE = "Admissibility and nonlocal regularization of shear-dependent transport closures in tokamak plasmas: model, solvers, tests, figures and manuscript"
@@ -131,7 +135,7 @@ def preprint():
     sdoi = (st.get("software_" + VERSION) or st["software"])["doi"]
     print("=== preprint draft %s (reserved DOI %s)" % (d["id"], d["doi"]))
     clear_inherited(d)
-    names = ("Shear_Closure_Admissibility_PoP.docx", "Supplementary_Material_PoP.docx") if VERSION == "1.3.0" else ("Admissibility_Shear_Closures_IEEE_TPS.docx", "Supplementary_Material_IEEE_TPS.docx")
+    names = ("Shear_Closure_Admissibility_PoP.docx", "Supplementary_Material_PoP.docx") if VERSION in ("1.3.0", "1.3.1") else ("Admissibility_Shear_Closures_IEEE_TPS.docx", "Supplementary_Material_IEEE_TPS.docx")
     for name in names:
         upload(d["bucket"], os.path.join(REPO, "manuscript", name), name)
     meta = {"title": TITLE_PAPER, "upload_type": "publication", "publication_type": "preprint", "description": DESC_PAPER.replace("{SW}", sdoi), "creators": CREATORS, "keywords": KEYWORDS,

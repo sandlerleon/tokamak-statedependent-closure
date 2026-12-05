@@ -75,6 +75,14 @@
   "doi": "10.1063/1.2436852",
   "text": "G. M. Staebler, J. E. Kinsey, and R. E. Waltz, Phys. Plasmas 14, 055909 (2007)."
  },
+ "kinsey2005": {
+  "doi": "10.1063/1.1920327",
+  "text": "J. E. Kinsey, R. E. Waltz, and J. Candy, Phys. Plasmas 12, 062302 (2005)."
+ },
+ "mckee2001": {
+  "doi": "10.1088/0029-5515/41/9/312",
+  "text": "G. R. McKee et al., Nucl. Fusion 41, 1235 (2001)."
+ },
  "freidberg2014": {
   "doi": null,
   "text": "J. P. Freidberg, Ideal MHD (Cambridge University Press, Cambridge, 2014)."

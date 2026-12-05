@@ -163,6 +163,15 @@ r_over = M.residual(m_d, T_d, m_d.source_aux(40.0), 0.1)
 m_d.A_override = None
 check("dynamic field at its quasi-steady value reproduces the static residual", np.max(np.abs(r_over - M.residual(m_d, T_d, m_d.source_aux(40.0), 0.1))) < 1e-9 * np.max(np.abs(r_over)))
 
+print("v1.3.1 corrections")
+pp_ = R["principal_part"]
+check("D_eff with the cylindrical term D2/r stays positive (min > 0.29 m^2/s) for every s_c", all(e["Dmin"] > 0.29 for e in pp_), "min %.4f" % min(e["Dmin"] for e in pp_))
+check("D_eff correction changes the minimum by less than 0.5 %", all(abs(e["Dmin"] / e["Dmin_old"] - 1) < 5e-3 for e in pp_))
+dr_ = RP["dynamic_refine"]
+check("finite-response field refinement (N = 100-400, l = 0.02-0.10 m): all %d leading eigenvalues negative and real" % len(dr_), all(r_["ok"] and r_["lam1"] < 0 and r_["lam1_imag"] == 0 for r_ in dr_))
+lv = [r_["lam1"] for r_ in dr_ if r_["sc"] == 0.05 and r_["l"] == 0.05 and r_["R_A"] == 1.0]
+check("finite-response leading eigenvalue converged in N (spread < 1e-2 s^-1 at s_c = 0.05, tau_A = tau_E)", max(lv) - min(lv) < 1e-2, "%s" % ["%.4f" % x for x in lv])
+
 print("\n%d checks, %d failed" % (n, len(fails)))
 if fails:
     print("FAILED:", fails)
