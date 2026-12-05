@@ -136,6 +136,33 @@ check("plant block in results.json reproduces plant.block(results) exactly", abs
 check("closure gain raises the net electric power at every threshold tested", all(c["dPnet"] > 0 for c in pl["cases"][1:]), "%s" % ["%.1f" % c["dPnet"] for c in pl["cases"][1:]])
 check("assumption study: the closure adds 3-5 MW at s_c = 0.1 for 90 % of the sampled assumptions", pl["uncertainty"]["dPnet"]["0.1"]["p05"] > 3.0 and pl["uncertainty"]["dPnet"]["0.1"]["p95"] < 5.0)
 
+
+print("Physics of Plasmas revision: filter, edge number, expansion, dynamics, generalized floors")
+import filter_matrix as FMX
+for a_, l_ in ((2.0, 0.05), (3.0, 0.03), (5.0, 0.01)):
+    mo = FMX.monotonicity(400, a_, l_)
+    check("filter matrix a/l = %g: Z-matrix, row-dominance margin 1, M^-1 >= 0, ||M^-1||_inf = 1" % (a_ / l_), mo["offdiag_all_nonpositive"] and abs(mo["min_dominance_margin"] - 1) < 1e-9 and mo["Minv_min"] >= 0 and abs(mo["Minv_inf"] - 1) < 1e-12)
+f_ = FMX.test_rhs(2.0)
+e1, e2 = FMX.matrix_error(200, 2.0, 0.05, f_), FMX.matrix_error(400, 2.0, 0.05, f_)
+check("filter: matrix solution converges to the Bessel Green-function solution at second order", 3.3 < e1 / e2 < 4.5 and e2 < 2e-5, "%.2e -> %.2e" % (e1, e2))
+for m_ in (1.5, 2.0, 3.0, 5.0):
+    fa = TH.floor_alg_threshold_m(m_)
+    check("critical floor m = %g algebraic: margin changes sign at ((m-1)/(m+1))^2" % m_, TH.admissibility_margin(TH.F_floor_alg_m, 30, f=fa * 1.001 + 1e-6, m=m_) > 0 > TH.admissibility_margin(TH.F_floor_alg_m, 30, f=fa * 0.999 - 1e-6, m=m_))
+    fe = TH.floor_exp_threshold_m(m_)
+    check("critical floor m = %g exponential: margin changes sign at m e^-(m+1)/m / (1 + ...)" % m_, TH.admissibility_margin(TH.F_floor_exp_m, 30, f=fe * 1.001, m=m_) > 0 > TH.admissibility_margin(TH.F_floor_exp_m, 30, f=fe * 0.999, m=m_))
+check("generalized floors reduce to the m = 2 results 1/9 and 0.3086", abs(TH.floor_alg_threshold_m(2) - 1 / 9) < 1e-15 and abs(TH.floor_exp_threshold_m(2) - TH.floor_exp_threshold()) < 1e-15)
+RP = json.load(open(os.path.join(HERE, "..", "results_pop.json"), encoding="utf-8"))
+pe = [RP["local_matrix"][k]["Pe_at_onset"] for k in ("50", "100", "200", "400")]
+check("local closure: edge number at the eigenvalue onset tends to 1 (monotone in N, within 0.2 % at N = 400)", all(x < y for x, y in zip(pe, pe[1:])) and abs(pe[-1] - 1) < 2e-3, "%s" % ["%.4f" % x for x in pe])
+check("weak-suppression coefficient C1 agrees with the fitted coefficient to 2 %", abs(RP["perturb"][1]["C1"] / R["linear_response"]["C_mean"] - 1) < 0.02)
+check("finite-response adaptive field: all leading eigenvalues negative and real", all(r["lam1"] < 0 and r["lam1_imag"] == 0 for r in RP["dynamic"]["rows"]))
+m_d = M.Model(60, reg_length=0.05)
+T_d = 4.0 + 8.0 * (1 - (m_d.r / 2.0) ** 2)
+m_d.A_override = m_d._filter(m_d._ratio_face(T_d) ** 2)
+r_over = M.residual(m_d, T_d, m_d.source_aux(40.0), 0.1)
+m_d.A_override = None
+check("dynamic field at its quasi-steady value reproduces the static residual", np.max(np.abs(r_over - M.residual(m_d, T_d, m_d.source_aux(40.0), 0.1))) < 1e-9 * np.max(np.abs(r_over)))
+
 print("\n%d checks, %d failed" % (n, len(fails)))
 if fails:
     print("FAILED:", fails)

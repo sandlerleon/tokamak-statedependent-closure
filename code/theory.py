@@ -76,3 +76,35 @@ def theta_to_lambda_alg(theta, m):
     if m > 1:
         hi = alg_stationary_point(m)[0]
     return brentq(lambda L: Psi(L, F_alg, m=m) - theta, lo, hi, xtol=1e-14)
+
+
+# ---- generalised floor families (Physics of Plasmas revision, 2026-12) -------------------------------------------------------------------------
+def F_floor_alg_m(L, f, m):            # F = f + (1-f)/(1+L^m)
+    L = np.asarray(L, float)
+    return f + (1 - f) / (1 + L ** m)
+
+
+def F_floor_exp_m(L, f, m, alpha=1.0):  # F = f + (1-f) exp(-alpha L^m)
+    L = np.asarray(L, float)
+    return f + (1 - f) * np.exp(-alpha * L ** m)
+
+
+def floor_alg_threshold_m(m):
+    """F = f + (1-f)/(1+L^m), m > 1: Psi' = f + (1-f) g(y), g = (1-(m-1)y)/(1+y)^2, y = L^m, has its minimum -(m-1)^2/(4m) at y = (m+1)/(m-1),
+    so Psi' > 0 for all L iff f > ((m-1)/(m+1))^2 (m = 2: 1/9).  For m <= 1 every f >= 0 is admissible."""
+    return 0.0 if m <= 1 else ((m - 1.0) / (m + 1.0)) ** 2
+
+
+def floor_exp_threshold_m(m):
+    """F = f + (1-f) exp(-alpha L^m): Psi' = f + (1-f)(1 - m x) e^{-x}, x = alpha L^m, minimum -m e^{-(m+1)/m} at x = (m+1)/m, so the critical floor is
+    c/(1+c), c = m e^{-(m+1)/m}, independent of alpha (m = 2: 0.3086)."""
+    c = m * np.exp(-(m + 1.0) / m)
+    return c / (1.0 + c)
+
+
+def admissibility_margin(F, L_max, n=200001, **kw):
+    """M_F = inf over [0, L_max] of Psi'(L) = F + L F'. Positive: uniformly parabolic (the steady flux relation has a Lipschitz inverse with constant
+    1/M_F) on the explored range; zero at an isolated point: strictly monotone but degenerate; negative: fold."""
+    L = np.linspace(0.0, L_max, n)
+    P = L * F(L, **kw)
+    return float(np.gradient(P, L).min())

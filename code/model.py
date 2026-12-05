@@ -96,6 +96,34 @@ class Model:
             cache[l] = ab
         return solve_banded((1, 1), cache[l], rhs)
 
+    def _laplacian_dense(self):
+        """Dense matrix L_h of -(1/r) d/dr (r d/dr) with zero-flux ends (so that the Helmholtz matrix is I + l^2 L_h)."""
+        if getattr(self, "_Lh", None) is None:
+            N, dr, rf, r = self.N, self.dr, self.rf, self.r
+            cu = rf[1:-1] / (r[:-1] * dr * dr); cl = rf[1:-1] / (r[1:] * dr * dr)
+            L = np.zeros((N, N))
+            L[np.arange(N - 1), np.arange(N - 1)] += cu; L[np.arange(1, N), np.arange(1, N)] += cl
+            L[np.arange(N - 1), np.arange(1, N)] = -cu; L[np.arange(1, N), np.arange(N - 1)] = -cl
+            self._Lh = L
+        return self._Lh
+
+    def _filter(self, f):
+        """Regularising filter of the shearing rate squared. 'helmholtz' (default): (I + l^2 L_h)^-1, transfer 1/(1 + l^2 k^2);
+        'helmholtz2': (I + l2^2 L_h)^-2, transfer 1/(1 + l2^2 k^2)^2; 'gauss': exp(-lg^2 L_h), transfer exp(-lg^2 k^2) (heat semigroup).
+        The lengths are matched at the half-power wavenumber k = 1/l of the Helmholtz filter: l2 = l (sqrt 2 - 1)^(1/2), lg = l (ln 2)^(1/2)."""
+        kind, l = self.p.get("filter", "helmholtz"), self.p["reg_length"]
+        if kind == "helmholtz":
+            return self._helmholtz(f)
+        if kind == "helmholtz2":
+            l2 = l * np.sqrt(np.sqrt(2.0) - 1.0)
+            return self._helmholtz(self._helmholtz(f, l=l2), l=l2)
+        if kind == "gauss":
+            if getattr(self, "_G", None) is None:
+                from scipy.linalg import expm
+                self._G = expm(-(l * l * np.log(2.0)) * self._laplacian_dense())
+            return self._G @ f
+        raise ValueError(kind)
+
     def _ratio_face(self, T):
         """omega_E / gamma_0 at cell centres, from face-centred E_r (E_r = 0 on the axis by symmetry) and an even-in-r extrapolation of
         u = q E_r/(r B) to the axis, so that the 0/0 limit at r -> 0 is treated consistently on every grid."""
@@ -155,8 +183,10 @@ class Model:
         # E x B shearing rate from the ion pressure-gradient balance
         if p["shear_scheme"] == "face":
             ratio_face = self._ratio_face(T)
-            if p["reg_length"] > 0.0:
-                ratio_face = np.sqrt(np.maximum(self._helmholtz(ratio_face ** 2), 0.0))
+            if getattr(self, "A_override", None) is not None:          # dynamic adaptive field: A is an independent state variable (dynamic.py)
+                ratio_face = np.sqrt(np.maximum(self.A_override, 0.0))
+            elif p["reg_length"] > 0.0:
+                ratio_face = np.sqrt(np.maximum(self._filter(ratio_face ** 2), 0.0))
             chi_base_ = chi_base
             gamma0_ = np.sqrt(T * KEV / M_ION) / p["R0"]
             if s_c is None or not np.isfinite(s_c):
