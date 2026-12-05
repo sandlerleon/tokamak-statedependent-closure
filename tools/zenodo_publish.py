@@ -49,7 +49,18 @@ NEWVER = ("<p><strong>Version %s.</strong> Retargeted to IEEE Transactions on Pl
 NEWVER_121 = ("<p><strong>Version %s.</strong> Wording and presentation revision of 1.2.0 after review; computed results and code are unchanged. The numerical instability of the local closure is described as observed under the tested conditions (no proof of mathematical ill-posedness is claimed), "
               "the strict-monotonicity statement of Proposition 2 and the boundary cases f = 1/9 and f = 0.3086 of Proposition 3 are stated precisely, the plant power balance separates the 256 sampled assumptions at 40 MW from the separate heating-power scan, "
               "all tables are cited in the text, the abstract is shortened, and safe punctuation edits are merged. Supersedes 1.2.0, 1.1.1, 1.1.0 and 1.0.0.</p>" % VERSION)
-if VERSION == "1.1.1":
+NEWVER_130 = ("<p><strong>Version %s (Physics of Plasmas).</strong> Retitled and substantially extended after review at IEEE Transactions on Plasma Science. The Helmholtz (adaptive-field) filter is analyzed as a boundary-value problem: coercivity, maximum principle, "
+              "Bessel Green function, Fourier-Bessel form, and a monotone M-matrix discretization with unit inverse norm, which is immune to the I0(a/l) error amplification that integration from the axis suffers (measured: 1e16 at a/l = 40, 1e42 at a/l = 100); "
+              "second-order convergence verified for a/l = 5-500. The local closure is shown to have a dissipative interior and an edge-localized grid-scale instability whose onset is at an edge number P_e -> 1, explaining the N^1/2 threshold. "
+              "New: comparison of three filters matched at half power, a derived weak-suppression gain coefficient, a finite-response adaptive field, and generalized critical viscosity floors ((m-1)/(m+1))^2 and m e^{-(m+1)/m}/(1+m e^{-(m+1)/m}). "
+              "The plant power balance moves to the supplement. Supersedes 1.2.1 and earlier.</p>" % VERSION)
+if VERSION == "1.3.0":
+    NEWVER = NEWVER_130
+    TITLE_PAPER = "Admissibility and Nonlocal Regularization of Shear-Dependent Transport Closures in Tokamak Plasmas"
+    TITLE_CODE = "Admissibility and nonlocal regularization of shear-dependent transport closures in tokamak plasmas: model, solvers, tests, figures and manuscript"
+    KEYWORDS = KEYWORDS + ["Helmholtz filter", "M-matrix", "boundary instability", "viscosity floor", "Physics of Plasmas"]
+    ABOUT = ABOUT.replace("Prepared for submission to <em>IEEE Transactions on Plasma Science</em>.", "Prepared for submission to <em>Physics of Plasmas</em>.")
+elif VERSION == "1.1.1":
     NEWVER = NEWVER_111
 elif VERSION == "1.2.1":
     NEWVER = NEWVER_121
@@ -120,7 +131,8 @@ def preprint():
     sdoi = (st.get("software_" + VERSION) or st["software"])["doi"]
     print("=== preprint draft %s (reserved DOI %s)" % (d["id"], d["doi"]))
     clear_inherited(d)
-    for name in ("Admissibility_Shear_Closures_IEEE_TPS.docx", "Supplementary_Material_IEEE_TPS.docx"):
+    names = ("Shear_Closure_Admissibility_PoP.docx", "Supplementary_Material_PoP.docx") if VERSION == "1.3.0" else ("Admissibility_Shear_Closures_IEEE_TPS.docx", "Supplementary_Material_IEEE_TPS.docx")
+    for name in names:
         upload(d["bucket"], os.path.join(REPO, "manuscript", name), name)
     meta = {"title": TITLE_PAPER, "upload_type": "publication", "publication_type": "preprint", "description": DESC_PAPER.replace("{SW}", sdoi), "creators": CREATORS, "keywords": KEYWORDS,
             "access_right": "open", "license": "cc-by-4.0", "version": MS, "language": "eng", "prereserve_doi": {"doi": d["doi"]},
