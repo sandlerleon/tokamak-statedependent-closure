@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """References in AIP (Physics of Plasmas) style from Crossref: 'A. B. Author, C. Author, and D. Author, Phys. Plasmas 7, 969 (2000).'
-More than ten authors -> first author et al.  python build_refs_aip.py -> refs_aip.json"""
+More than ten authors -> the first ten authors, then et al. (journal requirement)  python build_refs_aip.py -> refs_aip.json"""
 import json
 import re
 import urllib.request
@@ -43,7 +43,7 @@ for key, doi in DOIS.items():
     else:
         names = ["%s %s" % (initials(g), f) for f, g in authors]
         names = [n.replace("H. S. Bosch", "H.-S. Bosch").replace("S. I. Itoh", "S.-I. Itoh") for n in names]
-        who = names[0] + " et al." if len(names) > 10 else (", ".join(names[:-1]) + ", and " + names[-1] if len(names) > 2 else " and ".join(names))
+        who = ", ".join(names[:10]) + " et al." if len(names) > 10 else (", ".join(names[:-1]) + ", and " + names[-1] if len(names) > 2 else " and ".join(names))
     out[key] = dict(doi=doi, text="%s, %s %s, %s (%d)." % (who, jr, vol, page, year))
     print(key, out[key]["text"])
 for k, v in BOOKS.items():
